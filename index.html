@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Birthday Quest | For Sei</title>
+    <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@600&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --glow: #818cf8;
+            --pink-accent: #ff758f;
+            --deep-bg: #020617;
+            /* New Letter Background Color */
+            --letter-bg: #fff0f3; 
+        }
+
+        body { 
+            margin: 0; 
+            overflow: hidden; 
+            background: var(--deep-bg);
+            font-family: 'Poppins', sans-serif; 
+            color: white; 
+            touch-action: none; 
+        }
+
+        canvas { display: block; background: radial-gradient(circle, #0f172a, #020617); }
+
+        .score-board { 
+            position: absolute; top: 30px; width: 100%; text-align: center; 
+            font-size: 26px; color: #fda4af; font-weight: 600;
+            text-shadow: 0 0 15px #e11d48;
+            pointer-events: none;
+        }
+
+        /* --- LETTER MODAL & ENHANCEMENTS --- */
+        #letter-modal { 
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; 
+            background: rgba(0, 0, 0, 0.85); backdrop-filter: blur(15px);
+            z-index: 100; justify-content: center; align-items: center; 
+        }
+
+        .letter-container { 
+            /* Updated to Pink Background */
+            background: var(--letter-bg);
+            color: #1e1b4b; padding: 45px; width: 85%; max-width: 450px; 
+            min-height: 520px; border-radius: 40px; position: relative; 
+            display: flex; flex-direction: column;
+            box-shadow: 0 0 60px rgba(255, 117, 143, 0.3);
+            
+            /* Magical Border Animation Setup */
+            border: 3px solid transparent;
+            background-clip: padding-box;
+            animation: modalEntry 1.2s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        /* Animated Glowing Border Effect */
+        .letter-container::before {
+            content: ''; position: absolute; top: -5px; bottom: -5px; left: -5px; right: -5px;
+            background: linear-gradient(45deg, #6366f1, #f472b6, #fff, #6366f1);
+            z-index: -1; border-radius: 45px;
+            animation: borderRotate 4s linear infinite;
+            background-size: 200% 200%;
+        }
+
+        @keyframes borderRotate {
+            0% { background-position: 0% 50%; }
+            50% { background-position: 100% 50%; }
+            100% { background-position: 0% 50%; }
+        }
+
+        @keyframes modalEntry {
+            0% { opacity: 0; transform: scale(0.5) rotate(-10deg); filter: blur(10px); }
+            100% { opacity: 1; transform: scale(1) rotate(0deg); filter: blur(0px); }
+        }
+
+        .letter-content { 
+            flex-grow: 1; font-family: 'Dancing Script', cursive; font-size: 1.8rem; 
+            overflow-y: auto; text-align: center; line-height: 1.5; color: #2d3436;
+            scrollbar-width: thin; scrollbar-color: #fda4af transparent;
+        }
+
+        /* Smooth Text Reveal animation for pages */
+        .page-text {
+            animation: textReveal 0.8s ease-out;
+            display: block;
+        }
+
+        @keyframes textReveal {
+            from { opacity: 0; transform: translateY(20px); filter: blur(5px); }
+            to { opacity: 1; transform: translateY(0); filter: blur(0px); }
+        }
+
+        .page-indicator { 
+            font-size: 11px; color: #c9184a; margin-top: 20px; 
+            text-align: center; letter-spacing: 2px; text-transform: uppercase;
+            font-weight: 600;
+        }
+
+        .nav-buttons { display: flex; justify-content: space-between; margin-top: 25px; gap: 10px; }
+
+        .btn { 
+            flex: 1;
+            background: #1e1b4b; color: white; border: none; padding: 12px 20px; 
+            border-radius: 50px; cursor: pointer; font-weight: 600; font-family: 'Poppins'; 
+            transition: 0.4s; box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            font-size: 14px;
+        }
+
+        .btn:hover { background: #6366f1; transform: translateY(-3px); box-shadow: 0 6px 20px rgba(99, 102, 241, 0.4); }
+        .btn:active { transform: scale(0.95); }
+        .btn:disabled { background: #d1d5db; color: #9ca3af; cursor: not-allowed; transform: none; box-shadow: none;}
+
+        /* Floating decorations inside letter */
+        .deco-float {
+            position: absolute; font-size: 20px; opacity: 0.15; pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+
+<div class="score-board">Collect Hearts: <span id="score">0</span> / 10</div>
+<canvas id="gameCanvas"></canvas>
+
+<div id="letter-modal">
+    <div class="letter-container">
+        <div class="deco-float" style="top:30px; left:30px; font-size: 30px;">💖</div>
+        <div class="deco-float" style="bottom:80px; right:40px; font-size: 25px;">✨</div>
+        <div class="deco-float" style="top:50%; right:20px;">❤️</div>
+
+        <div id="page-content" class="letter-content"></div>
+        <div class="page-indicator" id="page-num">Page 1 of 4</div>
+        <div class="nav-buttons">
+            <button id="prevBtn" class="btn" onclick="prevPage()" disabled>Back</button>
+            <button id="nextBtn" class="btn" onclick="nextPage()">Next Page</button>
+        </div>
+    </div>
+</div>
+
+<script>
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    
+    function resize() {
+        canvas.width = window.innerWidth; canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    let score = 0;
+    let gameActive = true;
+    let hearts = [];
+    let mouseX = canvas.width / 2;
+
+    const pages = [
+        `<span class="page-text">Happy Birthday, Sei! 🎂<br><br>I wanted to do something a bit different for you today. You’ve had a long journey, and you’ve handled it all with so much grace.</span>`,
+        `<span class="page-text">I know things haven't always been easy. You've faced battles that most people wouldn't understand. But look at where you are now—standing tall. I'm genuinely proud of you.</span>`,
+        `<span class="page-text">Distance might be there, but my support for you is constant. Keep moving forward, keep being you, and never let anyone dull your spark.<br><br><span style="font-family: Poppins; font-size: 1.1rem; color: #c9184a;">- Hari</span></span>`,
+        `<span class="page-text" style="color: #e91e63;">Don't keep a dull face... If you were ever to go missing, I would swim across the entire ocean just to come find you!<br><br>So, can you have a small smile now?<br><br>Yeah... good girl! ✨</span>`
+    ];
+
+    let currentPage = 0;
+
+    function updateLetter() {
+        const content = document.getElementById('page-content');
+        content.innerHTML = pages[currentPage];
+        
+        document.getElementById('page-num').innerText = `Page ${currentPage + 1} of 4`;
+        document.getElementById('prevBtn').disabled = currentPage === 0;
+        document.getElementById('nextBtn').innerText = currentPage === pages.length - 1 ? "Close ❤️" : "Next Page";
+    }
+
+    function nextPage() {
+        if (currentPage < pages.length - 1) {
+            currentPage++;
+            updateLetter();
+        } else {
+            document.getElementById('letter-modal').style.display = 'none';
+            // Optional: Restart game after closing
+            // score = 0; document.getElementById('score').innerText = score; gameActive = true; hearts = []; animate();
+        }
+    }
+
+    function prevPage() {
+        if (currentPage > 0) {
+            currentPage--;
+            updateLetter();
+        }
+    }
+
+    class Heart {
+        constructor() {
+            this.x = Math.random() * (canvas.width - 40);
+            this.y = -50;
+            this.speed = 3 + Math.random() * 2.5;
+            this.size = 25 + Math.random() * 10;
+        }
+        draw() {
+            ctx.font = `${this.size}px Arial`;
+            ctx.fillText("❤️", this.x, this.y);
+        }
+        update() {
+            this.y += this.speed;
+            // Collision detection with paddle
+            if (this.y > canvas.height - 70 && this.y < canvas.height - 40 && this.x > mouseX - 60 && this.x < mouseX + 60) {
+                score++;
+                document.getElementById('score').innerText = score;
+                this.y = canvas.height + 100; // Move off screen
+                if (score === 10) { gameActive = false; setTimeout(showLetter, 500); }
+            }
+        }
+    }
+
+    function showLetter() {
+        document.getElementById('letter-modal').style.display = 'flex';
+        updateLetter();
+    }
+
+    // Controls
+    window.addEventListener('mousemove', (e) => mouseX = e.clientX);
+    window.addEventListener('touchmove', (e) => {
+        if(gameActive) {
+            mouseX = e.touches[0].clientX;
+            e.preventDefault();
+        }
+    }, { passive: false });
+
+    // Game Loop
+    function animate() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        
+        // Draw Paddle (Slider) with glow
+        ctx.save();
+        ctx.shadowBlur = 18; ctx.shadowColor = "#6366f1";
+        ctx.fillStyle = "#6366f1";
+        ctx.beginPath();
+        if (ctx.roundRect) { // Check for modern browser support
+            ctx.roundRect(mouseX - 50, canvas.height - 50, 100, 12, 10);
+        } else {
+            ctx.fillRect(mouseX - 50, canvas.height - 50, 100, 12); // Fallback
+        }
+        ctx.fill();
+        ctx.restore();
+
+        // Update/Draw Hearts
+        hearts.forEach((h, i) => {
+            h.update(); h.draw();
+            if (h.y > canvas.height + 50) hearts.splice(i, 1);
+        });
+
+        if (gameActive) requestAnimationFrame(animate);
+    }
+
+    // Spawn Hearts
+    setInterval(() => { if (gameActive) hearts.push(new Heart()); }, 850);
+    
+    // Start
+    animate();
+</script>
+</body>
+</html>
